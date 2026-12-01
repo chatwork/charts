@@ -149,6 +149,22 @@ priorityClassName:
 # BUSYBOX
 busybox:
   enabled: true
+
+  # `busybox.mode` is how the source code in `busybox.image` is passed to nginx and fpm.
+  # copy: an init container runs `busybox.command` to copy the code into an emptyDir.
+  # imageVolume: `busybox.image` is mounted read-only at `sharedPath` as an image volume.
+  #   No init container runs, so `busybox.command`, `busybox.extraEnv`, `busybox.extraEnvFrom`,
+  #   and `busybox.extraVolumeMounts` are not used. File entries of `busybox.configMaps`
+  #   cannot be mounted into the read-only volume, so they fail the render.
+  #   Requires the ImageVolume feature (enabled by default since Kubernetes 1.35).
+  #   Directories the application writes to must be overlaid with writable volumes
+  #   via `fpm.extraVolumes` and `fpm.extraVolumeMounts`.
+  mode: copy
+  imageVolume:
+    # `busybox.imageVolume.subPath` is the directory in the image to mount at `sharedPath`.
+    # Empty mounts the whole image.
+    subPath:
+
   image:
     repository: busybox
     tag: latest
