@@ -4,8 +4,12 @@
 {{- fail (printf "busybox.mode must be copy or imageVolume, got %s" $busyboxMode) -}}
 {{- end -}}
 {{- $imageVolume := and .Values.busybox.enabled (eq $busyboxMode "imageVolume") -}}
-{{- if and $imageVolume .Values.busybox.enableAutoMountConfigMap .Values.busybox.configMaps -}}
-{{- fail "busybox.configMaps cannot be mounted when busybox.mode is imageVolume because the image volume is read-only. Use nginx.configMaps or fpm.configMaps instead." -}}
+{{- if and $imageVolume .Values.busybox.enableAutoMountConfigMap -}}
+{{- range $name, $tmpl := .Values.busybox.configMaps -}}
+{{- if eq (kindOf $tmpl) "string" -}}
+{{- fail (printf "busybox.configMaps.%s cannot be mounted when busybox.mode is imageVolume because the image volume is read-only. Use nginx.configMaps or fpm.configMaps instead." $name) -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -121,8 +125,8 @@ spec:
               mountPath: {{ .Values.sharedPath }}
               {{- if $imageVolume }}
               readOnly: true
-              {{- with .Values.busybox.imageVolume.subPath }}
-              subPath: {{ . }}
+              {{- with (.Values.busybox.imageVolume | default dict).subPath }}
+              subPath: {{ . | quote }}
               {{- end }}
               {{- end }}
             {{- end }}
@@ -185,8 +189,8 @@ spec:
               mountPath: {{ .Values.sharedPath }}
               {{- if $imageVolume }}
               readOnly: true
-              {{- with .Values.busybox.imageVolume.subPath }}
-              subPath: {{ . }}
+              {{- with (.Values.busybox.imageVolume | default dict).subPath }}
+              subPath: {{ . | quote }}
               {{- end }}
               {{- end }}
             {{- end }}

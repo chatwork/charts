@@ -154,7 +154,8 @@ busybox:
   # copy: an init container runs `busybox.command` to copy the code into an emptyDir.
   # imageVolume: `busybox.image` is mounted read-only at `sharedPath` as an image volume.
   #   No init container runs, so `busybox.command`, `busybox.extraEnv`, `busybox.extraEnvFrom`,
-  #   `busybox.extraVolumeMounts` and `busybox.configMaps` are not used.
+  #   and `busybox.extraVolumeMounts` are not used. File entries of `busybox.configMaps`
+  #   cannot be mounted into the read-only volume, so they fail the render.
   #   Requires the ImageVolume feature (enabled by default since Kubernetes 1.35).
   #   Directories the application writes to must be overlaid with writable volumes
   #   via `fpm.extraVolumes` and `fpm.extraVolumeMounts`.
