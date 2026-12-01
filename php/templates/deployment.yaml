@@ -1,4 +1,12 @@
 {{- $root := . -}}
+{{- $busyboxMode := .Values.busybox.mode | default "copy" -}}
+{{- if not (has $busyboxMode (list "copy" "imageVolume")) -}}
+{{- fail (printf "busybox.mode must be copy or imageVolume, got %s" $busyboxMode) -}}
+{{- end -}}
+{{- $imageVolume := and .Values.busybox.enabled (eq $busyboxMode "imageVolume") -}}
+{{- if and $imageVolume .Values.busybox.enableAutoMountConfigMap .Values.busybox.configMaps -}}
+{{- fail "busybox.configMaps cannot be mounted when busybox.mode is imageVolume because the image volume is read-only. Use nginx.configMaps or fpm.configMaps instead." -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -47,7 +55,7 @@ spec:
       priorityClassName: {{ . }}
       {{- end }}
       initContainers:
-        {{- if .Values.busybox.enabled }}
+        {{- if and .Values.busybox.enabled (not $imageVolume) }}
         - name: {{ include "php.fullname" . }}-busybox
           image: {{ .Values.busybox.image.repository }}:{{ .Values.busybox.image.tag }}
           imagePullPolicy: {{ .Values.busybox.image.pullPolicy }}
@@ -111,6 +119,12 @@ spec:
             {{- if .Values.busybox.enabled }}
             - name: share
               mountPath: {{ .Values.sharedPath }}
+              {{- if $imageVolume }}
+              readOnly: true
+              {{- with .Values.busybox.imageVolume.subPath }}
+              subPath: {{ . }}
+              {{- end }}
+              {{- end }}
             {{- end }}
             {{- if not .Values.fpm.containerPort }}
             - name: php-fpm-sock
@@ -169,6 +183,12 @@ spec:
             {{- if .Values.busybox.enabled }}
             - name: share
               mountPath: {{ .Values.sharedPath }}
+              {{- if $imageVolume }}
+              readOnly: true
+              {{- with .Values.busybox.imageVolume.subPath }}
+              subPath: {{ . }}
+              {{- end }}
+              {{- end }}
             {{- end }}
             {{- if not .Values.fpm.containerPort }}
             - name: php-fpm-sock
@@ -189,11 +209,16 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
-        {{- if .Values.busybox.enabled }}
+        {{- if $imageVolume }}
+        - name: share
+          image:
+            reference: {{ .Values.busybox.image.repository }}:{{ .Values.busybox.image.tag }}
+            pullPolicy: {{ .Values.busybox.image.pullPolicy }}
+        {{- else if .Values.busybox.enabled }}
         - name: share
           emptyDir: {}
         {{- end }}
-        {{- if and .Values.busybox.enabled .Values.busybox.enableAutoMountConfigMap }}
+        {{- if and .Values.busybox.enabled (not $imageVolume) .Values.busybox.enableAutoMountConfigMap }}
         {{- range $name, $tmpl := .Values.busybox.configMaps }}
         {{- if eq (kindOf $tmpl) "string" }}
         - name: {{ $name | replace "/" "-" | replace "_" "-" | replace "." "-" | lower }}
