@@ -17,9 +17,7 @@ spec:
   {{- end }}
   {{- if .Values.imagePullSecrets }}
   imagePullSecrets:
-  {{- range .Values.imagePullSecrets }}
-    - name: {{ . }}
-  {{- end}}
+    {{- toYaml .Values.imagePullSecrets | nindent 4 }}
   {{- end }}
   {{- with .Values.nodeSelector }}
   nodeSelector:
